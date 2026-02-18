@@ -58,6 +58,8 @@ uv run media-review
 
 On first launch the system seeds **60 media items** (20 movies, 20 web shows, 20 songs) automatically.
 
+> 📖 See the full [Implementation Example](specs/001-media-review-system/implementation-example.md) for a step-by-step CLI walkthrough with sample output.
+
 ---
 
 ## CLI Command Reference
