@@ -1,4 +1,4 @@
-"""Media entities — BaseMedia (ABC), Movie, WebShow, Song."""
+"""Media entities — BaseMedia (ABC), Movie, Show, Music."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ class BaseMedia(BaseEntity, ABC):
 
     Attributes:
         title: The media title (required).
-        media_type: One of movie, web_show, song.
+        media_type: One of movie, show, music.
         genre: Single main genre string (required).
     """
 
@@ -48,34 +48,24 @@ class Movie(BaseMedia):
 
 
 @dataclass
-class WebShow(BaseMedia):
-    """A reviewable web show / TV series.
-
-    Attributes:
-        seasons: Number of seasons (optional).
-        platform: Streaming platform name (optional).
-    """
+class Show(BaseMedia):
+    """A reviewable web show / TV series."""
 
     seasons: int | None = None
     platform: str | None = None
 
     def __post_init__(self) -> None:
-        self.media_type = MediaType.WEB_SHOW.value
+        self.media_type = MediaType.SHOW.value
         super().__post_init__()
 
 
 @dataclass
-class Song(BaseMedia):
-    """A reviewable song.
-
-    Attributes:
-        artist: Performing artist (optional).
-        album: Album name (optional).
-    """
+class Music(BaseMedia):
+    """A reviewable song / music track."""
 
     artist: str | None = None
     album: str | None = None
 
     def __post_init__(self) -> None:
-        self.media_type = MediaType.SONG.value
+        self.media_type = MediaType.MUSIC.value
         super().__post_init__()

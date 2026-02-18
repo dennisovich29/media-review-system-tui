@@ -33,7 +33,7 @@ class ReviewRepository(BaseRepository, IReviewRepository):
         ``{"__skipped__": True}`` if the user already reviewed that media.
         """
         sql = """
-            INSERT INTO reviews (id, user_id, media_id, rating, vote, body, created_at)
+            INSERT INTO reviews (id, user_id, media_id, media_type, rating, body, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?)
         """
         try:
@@ -44,8 +44,8 @@ class ReviewRepository(BaseRepository, IReviewRepository):
                     review["id"],
                     review["user_id"],
                     review["media_id"],
+                    review["media_type"],
                     review["rating"],
-                    review["vote"],
                     review["body"],
                     review["created_at"],
                 ),

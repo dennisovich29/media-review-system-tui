@@ -1,11 +1,13 @@
 """Integration tests — SQLite triggers and views.
 
 Validates:
-- trg_review_notify_subscribers
 - trg_review_auto_subscribe
 - trg_mv_review_insert
 - vw_trending
 - vw_genre_rankings
+
+Note: Notification delivery is now handled by the Observer pattern
+(see test_observer_notifications.py), NOT by a trigger.
 """
 
 from __future__ import annotations
@@ -107,67 +109,6 @@ class TestAutoSubscribeTrigger:
         subs = await repos["genre_sub"].get_by_user(user["id"])
         action_subs = [s for s in subs if s["genre"] == "Action"]
         assert len(action_subs) == 1  # INSERT OR IGNORE — no duplicate
-
-
-# ══════════════════════════════════════════════════════════════════════════
-# Trigger: trg_review_notify_subscribers
-# ══════════════════════════════════════════════════════════════════════════
-
-
-class TestNotifySubscribersTrigger:
-
-    async def test_notification_sent_to_subscriber(self, repos):
-        alice = await _make_user(repos["user"], "alice")
-        bob = await _make_user(repos["user"], "bob")
-
-        # Alice subscribes to Action
-        await repos["genre_sub"].subscribe({
-            "user_id": alice["id"], "genre": "Action",
-        })
-
-        # Bob posts a review on an Action movie
-        media = await _make_media(repos["media"], "Action Hero", "Action")
-        await _make_review(repos["review"], bob["id"], media["id"])
-
-        # Alice should get a notification
-        notifs = await repos["notif"].get_unread_by_user(alice["id"])
-        assert len(notifs) >= 1
-        assert notifs[0]["media_title"] == "Action Hero"
-        assert notifs[0]["reviewer"] == "bob"
-
-    async def test_author_not_notified_of_own_review(self, repos):
-        alice = await _make_user(repos["user"], "alice2")
-
-        # Alice subscribes to Comedy
-        await repos["genre_sub"].subscribe({
-            "user_id": alice["id"], "genre": "Comedy",
-        })
-
-        # Alice posts a review on a Comedy movie
-        media = await _make_media(repos["media"], "Funny Film", "Comedy")
-        await _make_review(repos["review"], alice["id"], media["id"])
-
-        # Alice should NOT get a notification for her own review
-        notifs = await repos["notif"].get_unread_by_user(alice["id"])
-        own_notifs = [n for n in notifs if n["media_title"] == "Funny Film"]
-        assert len(own_notifs) == 0
-
-    async def test_multiple_subscribers_notified(self, repos):
-        u1 = await _make_user(repos["user"], "s1")
-        u2 = await _make_user(repos["user"], "s2")
-        author = await _make_user(repos["user"], "author")
-
-        for u in [u1, u2]:
-            await repos["genre_sub"].subscribe({
-                "user_id": u["id"], "genre": "Horror",
-            })
-
-        media = await _make_media(repos["media"], "Scary Movie", "Horror")
-        await _make_review(repos["review"], author["id"], media["id"])
-
-        assert await repos["notif"].count_unread(u1["id"]) >= 1
-        assert await repos["notif"].count_unread(u2["id"]) >= 1
-        assert await repos["notif"].count_unread(author["id"]) == 0
 
 
 # ══════════════════════════════════════════════════════════════════════════

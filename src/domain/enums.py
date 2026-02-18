@@ -1,4 +1,4 @@
-"""Domain enums — MediaType, Genre, VoteType, SortField, SortOrder."""
+"""Domain enums — MediaType, Genre, SortField, SortOrder."""
 
 from enum import Enum
 
@@ -7,8 +7,8 @@ class MediaType(str, Enum):
     """Types of media that can be reviewed."""
 
     MOVIE = "movie"
-    WEB_SHOW = "web_show"
-    SONG = "song"
+    SHOW = "show"
+    MUSIC = "music"
 
 
 class Genre(str, Enum):
@@ -28,13 +28,6 @@ class Genre(str, Enum):
     JAZZ = "Jazz"
     ELECTRONIC = "Electronic"
     CLASSICAL = "Classical"
-
-
-class VoteType(str, Enum):
-    """Like or dislike vote on a media item, submitted as part of a review."""
-
-    LIKE = "like"
-    DISLIKE = "dislike"
 
 
 class SortField(str, Enum):

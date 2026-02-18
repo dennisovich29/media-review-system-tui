@@ -1,4 +1,4 @@
-"""Unit tests for NotificationService (mocked repos)."""
+"""Unit tests for NotificationService (mocked repos) — Observer pattern."""
 
 from __future__ import annotations
 
@@ -21,8 +21,13 @@ def genre_sub_repo():
 
 
 @pytest.fixture
-def service(notif_repo, genre_sub_repo):
-    return NotificationService(notif_repo, genre_sub_repo)
+def user_repo():
+    return AsyncMock()
+
+
+@pytest.fixture
+def service(notif_repo, genre_sub_repo, user_repo):
+    return NotificationService(notif_repo, genre_sub_repo, user_repo)
 
 
 class TestGetNotifications:
@@ -80,3 +85,49 @@ class TestGetSubscriptions:
         ]
         subs = await service.get_subscriptions("u1")
         assert len(subs) == 2
+
+
+class TestOnReviewCreated:
+    """Observer pattern: on_review_created creates notifications."""
+
+    async def test_notifies_subscribers_excluding_author(
+        self, service, genre_sub_repo, user_repo, notif_repo,
+    ):
+        genre_sub_repo.get_subscribers_by_genre.return_value = [
+            {"user_id": "alice"},
+            {"user_id": "bob"},  # bob is the author
+        ]
+        user_repo.get_by_id.return_value = {"username": "bob"}
+
+        await service.on_review_created({
+            "review_id": "r1",
+            "user_id": "bob",
+            "media_id": "m1",
+            "media_title": "Action Hero",
+            "media_genre": "Action",
+            "reviewer": "bob",
+        })
+
+        # Only alice should be notified, not bob (the author)
+        notif_repo.create.assert_called_once()
+        call_args = notif_repo.create.call_args[0][0]
+        assert call_args["user_id"] == "alice"
+        assert call_args["media_title"] == "Action Hero"
+        assert call_args["reviewer"] == "bob"
+
+    async def test_no_notification_if_no_subscribers(
+        self, service, genre_sub_repo, user_repo, notif_repo,
+    ):
+        genre_sub_repo.get_subscribers_by_genre.return_value = []
+        user_repo.get_by_id.return_value = {"username": "bob"}
+
+        await service.on_review_created({
+            "review_id": "r1",
+            "user_id": "bob",
+            "media_id": "m1",
+            "media_title": "Film",
+            "media_genre": "Drama",
+            "reviewer": "bob",
+        })
+
+        notif_repo.create.assert_not_called()

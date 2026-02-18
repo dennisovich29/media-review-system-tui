@@ -1,8 +1,7 @@
-"""UserService — registration, login, logout, profile, session management."""
+"""UserService — registration, login, logout, profile."""
 
 from __future__ import annotations
 
-import os
 import uuid
 from datetime import datetime, timezone
 from typing import Any
@@ -20,20 +19,19 @@ from src.shared.hashing import hash_password, verify_password
 
 
 class UserService(BaseService, IUserService):
-    """User auth and session management.
+    """User authentication via password (bcrypt).
 
-    Maintains in-memory session state (current_user_id, session_id, etc.)
-    alongside persistent PID-based session rows.
+    Maintains in-memory auth state (current_user_id, current_username,
+    is_authenticated) for the lifetime of the process.
     """
 
     def __init__(self, user_repo: IUserRepository) -> None:
         super().__init__()
         self._user_repo = user_repo
 
-        # In-memory session state
+        # In-memory auth state
         self.current_user_id: str | None = None
         self.current_username: str | None = None
-        self.session_id: str | None = None
         self.is_authenticated: bool = False
 
     async def register(self, username: str, password: str) -> dict[str, Any]:
@@ -50,13 +48,16 @@ class UserService(BaseService, IUserService):
         }
         created = await self._user_repo.create(user)
 
-        # Auto-login
-        await self._create_session(created["id"], username)
+        # Auto-login — set in-memory auth state
+        self.current_user_id = created["id"]
+        self.current_username = username
+        self.is_authenticated = True
+
         self._log_action("register", username=username)
         return created
 
     async def login(self, username: str, password: str) -> dict[str, Any]:
-        """Authenticate a user. Records PID and returns user dict on success."""
+        """Authenticate a user via password and return user dict on success."""
         user = await self._user_repo.get_by_username(username)
         if user is None:
             raise AuthenticationError("Invalid username or password.")
@@ -66,22 +67,23 @@ class UserService(BaseService, IUserService):
 
         now = datetime.now(timezone.utc).isoformat()
         await self._user_repo.update_last_login(user["id"], now)
-        await self._create_session(user["id"], username)
+
+        # Set in-memory auth state
+        self.current_user_id = user["id"]
+        self.current_username = username
+        self.is_authenticated = True
+
         self._log_action("login", username=username)
         return user
 
     async def logout(self) -> None:
-        """End current session."""
+        """Clear in-memory auth state."""
         if not self.is_authenticated:
             return
 
-        pid = os.getpid()
-        await self._user_repo.delete_session(pid)
         self._log_action("logout", username=self.current_username)
-
         self.current_user_id = None
         self.current_username = None
-        self.session_id = None
         self.is_authenticated = False
 
     async def get_profile(self, user_id: str) -> dict[str, Any]:
@@ -94,36 +96,6 @@ class UserService(BaseService, IUserService):
         profile = dict(user)
         profile.pop("password_hash", None)
         return profile
-
-    async def cleanup_stale_sessions(self) -> int:
-        """Remove sessions whose PIDs are no longer alive. Called on startup."""
-        # On Windows, we can't easily check PIDs, but we can still
-        # clean up by providing our own PID as the only active one
-        active_pids = [os.getpid()]
-        removed = await self._user_repo.cleanup_stale_pids(active_pids)
-        if removed > 0:
-            self._log_action("cleanup_stale_sessions", removed=removed)
-        return removed
-
-    async def _create_session(self, user_id: str, username: str) -> None:
-        """Create a session record and update in-memory state."""
-        pid = os.getpid()
-
-        # Delete any existing session for this PID
-        await self._user_repo.delete_session(pid)
-
-        session = {
-            "session_id": str(uuid.uuid4()),
-            "user_id": user_id,
-            "pid": pid,
-            "created_at": datetime.now(timezone.utc).isoformat(),
-        }
-        await self._user_repo.create_session(session)
-
-        self.current_user_id = user_id
-        self.current_username = username
-        self.session_id = session["session_id"]
-        self.is_authenticated = True
 
     def _validate_credentials(self, username: str, password: str) -> None:
         """Validate registration input."""

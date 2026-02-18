@@ -9,8 +9,35 @@ from abc import ABC, abstractmethod
 from typing import Any
 
 
+# ---------------------------------------------------------------------------
+# Observer pattern — review event observer
+# ---------------------------------------------------------------------------
+
+class IReviewObserver(ABC):
+    """Observer interface for review lifecycle events.
+
+    Implementations are notified synchronously (awaited) by the
+    ``ReviewService`` subject whenever a review is created.
+    """
+
+    @abstractmethod
+    async def on_review_created(self, event: dict[str, Any]) -> None:
+        """Called when a new review is successfully persisted.
+
+        Args:
+            event: Dict with keys ``review_id``, ``user_id``, ``media_id``,
+                   ``media_title``, ``media_genre``, ``reviewer``.
+        """
+        ...
+
+
 class IReviewService(ABC):
     """Interface for review business logic."""
+
+    @abstractmethod
+    def register_observer(self, observer: IReviewObserver) -> None:
+        """Attach an observer to be notified on review events."""
+        ...
 
     @abstractmethod
     async def create_review(
@@ -98,12 +125,12 @@ class IUserService(ABC):
 
     @abstractmethod
     async def login(self, username: str, password: str) -> dict[str, Any]:
-        """Authenticate a user. Records PID and returns user dict on success."""
+        """Authenticate a user via password and return user dict on success."""
         ...
 
     @abstractmethod
     async def logout(self) -> None:
-        """End the current session (delete PID from sessions table)."""
+        """Clear in-memory auth state."""
         ...
 
     @abstractmethod

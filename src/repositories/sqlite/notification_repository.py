@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import uuid
+from datetime import datetime, timezone
 from typing import Any
 
 from src.domain.interfaces.repositories import INotificationRepository
@@ -17,6 +19,30 @@ class NotificationRepository(BaseRepository, INotificationRepository):
 
     def __init__(self, db_manager: DatabaseManager) -> None:
         super().__init__(db_manager)
+
+    async def create(self, notification: dict[str, Any]) -> dict[str, Any]:
+        """Insert a new notification row."""
+        notif_id = notification.get("id", str(uuid.uuid4()))
+        created_at = notification.get(
+            "created_at", datetime.now(timezone.utc).isoformat()
+        )
+        sql = """
+            INSERT INTO notifications
+                (id, user_id, review_id, media_title, genre, reviewer, event_type, is_read, created_at)
+            VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?)
+        """
+        await self._execute(sql, (
+            notif_id,
+            notification["user_id"],
+            notification.get("review_id"),
+            notification["media_title"],
+            notification["genre"],
+            notification["reviewer"],
+            notification.get("event_type", "review_created"),
+            created_at,
+        ))
+        logger.debug("Created notification %s for user %s.", notif_id, notification["user_id"])
+        return {**notification, "id": notif_id, "is_read": False, "created_at": created_at}
 
     async def get_unread_by_user(
         self, user_id: str, *, page: int = 1, page_size: int = 10

@@ -1,6 +1,6 @@
 """MediaFactory — registry-based factory for creating media entities.
 
-Pre-registers Movie, WebShow, Song.  New types can be added via ``register()``
+Pre-registers Movie, Show, Music.  New types can be added via ``register()``
 without modifying existing code (Open-Closed principle).
 """
 
@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Type
 
-from src.domain.entities.media import BaseMedia, Movie, Song, WebShow
+from src.domain.entities.media import BaseMedia, Movie, Music, Show
 from src.domain.enums import MediaType
 from src.domain.exceptions import FactoryError
 
@@ -20,8 +20,8 @@ class MediaFactory:
         self._registry: dict[str, Type[BaseMedia]] = {}
         # Pre-register the three built-in media types.
         self.register(MediaType.MOVIE.value, Movie)
-        self.register(MediaType.WEB_SHOW.value, WebShow)
-        self.register(MediaType.SONG.value, Song)
+        self.register(MediaType.SHOW.value, Show)
+        self.register(MediaType.MUSIC.value, Music)
 
     def register(self, media_type: str, cls: Type[BaseMedia]) -> None:
         """Register a media type → concrete class mapping.

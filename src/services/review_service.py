@@ -1,4 +1,9 @@
-"""ReviewService — review creation, bulk import, listing, statistics."""
+"""ReviewService — review creation, bulk import, listing, statistics.
+
+Acts as the **Subject** in the Observer pattern: registered
+``IReviewObserver`` instances are notified after every successful
+``create_review`` call.
+"""
 
 from __future__ import annotations
 
@@ -7,7 +12,7 @@ from typing import Any
 
 from src.domain.exceptions import DuplicateEntityError, EntityNotFoundError, ValidationError
 from src.domain.interfaces.repositories import IMediaRepository, IReviewRepository
-from src.domain.interfaces.services import IReviewService
+from src.domain.interfaces.services import IReviewObserver, IReviewService
 from src.factories.review_factory import ReviewFactory
 from src.services.base_service import BaseService
 from src.shared.config import Settings
@@ -15,7 +20,11 @@ from src.shared.file_parser import parse_review_file
 
 
 class ReviewService(BaseService, IReviewService):
-    """Business logic for reviews — INSERT-only."""
+    """Business logic for reviews — INSERT-only.
+
+    Observer pattern: call ``register_observer`` to attach listeners
+    that will receive ``on_review_created`` events.
+    """
 
     def __init__(
         self,
@@ -26,13 +35,33 @@ class ReviewService(BaseService, IReviewService):
         self._review_repo = review_repo
         self._media_repo = media_repo
         self._settings = Settings()
+        self._observers: list[IReviewObserver] = []
+
+    # ------------------------------------------------------------------
+    # Observer management
+    # ------------------------------------------------------------------
+
+    def register_observer(self, observer: IReviewObserver) -> None:
+        """Attach an observer to be notified on review events."""
+        if observer not in self._observers:
+            self._observers.append(observer)
+            self._logger.debug("Observer registered: %s", type(observer).__name__)
+
+    async def _notify_observers(self, event: dict[str, Any]) -> None:
+        """Notify all registered observers of a review-created event."""
+        for observer in self._observers:
+            try:
+                await observer.on_review_created(event)
+            except Exception as exc:  # pragma: no cover — observer errors must not break the flow
+                self._logger.warning(
+                    "Observer %s failed: %s", type(observer).__name__, exc,
+                )
 
     async def create_review(
         self,
         user_id: str,
         media_id: str,
         rating: int,
-        vote: str,
         body: str,
     ) -> dict[str, Any]:
         """Create a single review."""
@@ -45,7 +74,6 @@ class ReviewService(BaseService, IReviewService):
             user_id=user_id,
             media_id=media_id,
             rating=rating,
-            vote=vote,
             body=body,
         )
 
@@ -53,17 +81,25 @@ class ReviewService(BaseService, IReviewService):
             "id": review_entity.id,
             "user_id": review_entity.user_id,
             "media_id": review_entity.media_id,
+            "media_type": media["media_type"],
             "rating": review_entity.rating,
-            "vote": review_entity.vote,
             "body": review_entity.body,
             "created_at": review_entity.created_at,
         }
         result = await self._review_repo.create(review_dict)
 
-        if result.get("__skipped__"):
-            raise DuplicateEntityError("You have already reviewed this media.")
-
         self._log_action("create_review", user_id=user_id, media_id=media_id)
+
+        # --- Observer notification ---
+        await self._notify_observers({
+            "review_id": review_entity.id,
+            "user_id": user_id,
+            "media_id": media_id,
+            "media_title": media["title"],
+            "media_genre": media["genre"],
+            "reviewer": user_id,  # resolved to username by the observer
+        })
+
         return result
 
     async def bulk_import(
@@ -96,7 +132,6 @@ class ReviewService(BaseService, IReviewService):
                     user_id=user_id,
                     media_id=media["id"],
                     rating=row["rating"],
-                    vote=row["vote"],
                     body=row["body"],
                 )
 
@@ -104,8 +139,8 @@ class ReviewService(BaseService, IReviewService):
                     "id": review_entity.id,
                     "user_id": review_entity.user_id,
                     "media_id": review_entity.media_id,
+                    "media_type": media["media_type"],
                     "rating": review_entity.rating,
-                    "vote": review_entity.vote,
                     "body": review_entity.body,
                     "created_at": review_entity.created_at,
                 }
@@ -113,6 +148,16 @@ class ReviewService(BaseService, IReviewService):
 
                 if result.get("__skipped__"):
                     return "skipped"
+
+                # Notify observers of the new review
+                await self._notify_observers({
+                    "review_id": review_entity.id,
+                    "user_id": user_id,
+                    "media_id": media["id"],
+                    "media_title": media["title"],
+                    "media_genre": media["genre"],
+                    "reviewer": user_id,
+                })
                 return "success"
             except (ValidationError, DuplicateEntityError):
                 return "skipped"

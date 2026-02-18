@@ -1,0 +1,300 @@
+/* ── Media Review System TUI — Textual CSS ─────────────── */
+
+/* ── Main layout ───────────────────────────────────────── */
+#main-layout {
+    height: 1fr;
+}
+
+Sidebar {
+    width: 32;
+    dock: left;
+    background: $surface;
+    border-right: thick $primary;
+    padding: 1 0;
+    overflow-y: auto;
+}
+
+.sidebar-title {
+    text-style: bold;
+    text-align: center;
+    color: $accent;
+    padding: 1 1;
+    width: 100%;
+}
+
+.nav-btn {
+    width: 100%;
+    min-height: 1;
+    margin: 0;
+    border: none;
+    background: transparent;
+    color: $text;
+    text-align: left;
+    padding: 0 1;
+}
+
+.nav-btn:hover {
+    background: $primary-darken-2;
+}
+
+.nav-btn:focus {
+    background: $primary;
+    color: $text;
+    text-style: bold;
+}
+
+.auth-label {
+    color: $text-muted;
+    text-align: center;
+    padding: 1;
+    text-style: italic;
+}
+
+#content-area {
+    padding: 1 2;
+    overflow-y: auto;
+}
+
+/* ── View titles ───────────────────────────────────────── */
+.view-title {
+    text-style: bold;
+    color: $accent;
+    padding: 0 0 1 0;
+    width: 100%;
+}
+
+.view-subtitle {
+    color: $text-muted;
+    padding: 0 0 1 0;
+}
+
+/* ── Modal screens ─────────────────────────────────────── */
+LoginScreen, RegisterScreen {
+    align: center middle;
+}
+
+ReviewAddScreen, ReviewDetailScreen {
+    align: center middle;
+}
+
+.modal-dialog {
+    width: 70;
+    height: auto;
+    max-height: 85%;
+    border: thick $primary;
+    background: $surface;
+    padding: 1 2;
+}
+
+.modal-dialog-wide {
+    width: 90;
+    height: auto;
+    max-height: 90%;
+    border: thick $primary;
+    background: $surface;
+    padding: 1 2;
+}
+
+.dialog-title {
+    text-style: bold;
+    color: $accent;
+    text-align: center;
+    padding: 1 0;
+    width: 100%;
+}
+
+.dialog-input {
+    margin: 1 0;
+}
+
+/* ── Action bars ───────────────────────────────────────── */
+.action-bar {
+    height: auto;
+    padding: 1 0 0 0;
+    align: center middle;
+}
+
+.action-bar Button {
+    margin: 0 1;
+}
+
+/* ── Filter bar ────────────────────────────────────────── */
+.filter-bar {
+    layout: horizontal;
+    height: auto;
+    padding: 0 0 1 0;
+}
+
+.filter-bar > * {
+    margin: 0 1 0 0;
+}
+
+.filter-bar Input {
+    width: 1fr;
+}
+
+.filter-bar Select {
+    width: 20;
+}
+
+/* ── Data tables ───────────────────────────────────────── */
+DataTable {
+    height: auto;
+    max-height: 20;
+    margin: 1 0;
+}
+
+/* ── Pagination ────────────────────────────────────────── */
+.pagination-bar {
+    layout: horizontal;
+    height: auto;
+    padding: 1 0;
+    align: center middle;
+}
+
+.pagination-bar Button {
+    margin: 0 1;
+}
+
+.pagination-info {
+    padding: 0 2;
+    content-align: center middle;
+}
+
+/* ── Profile stats ─────────────────────────────────────── */
+.stat-row {
+    height: auto;
+    padding: 0 0 0 2;
+}
+
+.stat-section {
+    padding: 1 0;
+}
+
+.genre-dist-item {
+    padding: 0 0 0 4;
+}
+
+/* ── Recommendation groups ─────────────────────────────── */
+.rec-genre-title {
+    text-style: bold;
+    color: $accent;
+    padding: 1 0 0 0;
+}
+
+/* ── Form sections ─────────────────────────────────────── */
+.form-section {
+    height: auto;
+    border: round $primary;
+    margin: 1 0;
+    padding: 1 2;
+}
+
+.form-section-title {
+    text-style: bold;
+    padding: 0 0 1 0;
+}
+
+/* ── Welcome box ───────────────────────────────────────── */
+.welcome-box {
+    border: round $primary;
+    padding: 1 2;
+    margin: 1 0;
+    height: auto;
+}
+
+.command-table {
+    height: auto;
+    max-height: 30;
+    margin: 1 0;
+}
+
+/* ── Subscriptions ─────────────────────────────────────── */
+.sub-item {
+    layout: horizontal;
+    height: auto;
+    padding: 0 0 0 2;
+}
+
+.sub-item Static {
+    width: 1fr;
+    padding: 0 1;
+}
+
+.sub-item Button {
+    margin: 0 1;
+}
+
+/* ── Review add screen ─────────────────────────────────── */
+.search-section {
+    height: auto;
+    padding: 0 0 1 0;
+}
+
+.search-row {
+    layout: horizontal;
+    height: auto;
+}
+
+.search-row Input {
+    width: 1fr;
+}
+
+.search-row Button {
+    margin: 0 0 0 1;
+}
+
+.review-form {
+    height: auto;
+    padding: 1 0;
+}
+
+.form-row {
+    layout: horizontal;
+    height: auto;
+    padding: 0 0 1 0;
+}
+
+.form-row Select {
+    width: 1fr;
+    margin: 0 1 0 0;
+}
+
+#review-body {
+    height: 6;
+    margin: 1 0;
+}
+
+/* ── Review detail ─────────────────────────────────────── */
+.detail-field {
+    height: auto;
+    padding: 0 0 0 2;
+}
+
+.detail-label {
+    text-style: bold;
+    color: $accent;
+}
+
+/* ── Notifications badge ───────────────────────────────── */
+.notification-badge {
+    color: $warning;
+    text-style: bold;
+}
+
+/* ── Misc ──────────────────────────────────────────────── */
+.info-message {
+    color: $text-muted;
+    text-style: italic;
+    padding: 1 0;
+}
+
+.success-message {
+    color: $success;
+    padding: 1 0;
+}
+
+.error-message {
+    color: $error;
+    padding: 1 0;
+}

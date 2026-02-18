@@ -1,4 +1,4 @@
-"""Notification entity — trigger-generated alerts for genre-subscribed users."""
+"""Notification entity — observer-generated alerts for genre-subscribed users."""
 
 from __future__ import annotations
 
@@ -11,9 +11,10 @@ from src.domain.entities.base_entity import BaseEntity
 class Notification(BaseEntity):
     """A persisted notification for a user.
 
-    Created by SQLite trigger ``trg_review_notify_subscribers`` when a review
-    is inserted for a media item whose genre the user is subscribed to.
-    Auto-marked as read when displayed via the ``notifications`` command.
+    Created by the ``NotificationService`` observer when a review is
+    submitted for a media item whose genre the user is subscribed to.
+    Fetched on-demand when the user runs the ``notifications`` command.
+    Auto-marked as read when displayed.
 
     Attributes:
         user_id: Recipient user ID.

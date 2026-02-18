@@ -17,8 +17,6 @@ SELECT
     mv.genre,
     mv.review_count,
     mv.avg_rating,
-    mv.total_likes,
-    mv.total_dislikes,
     mv.trend_score
 FROM media_trending_mv mv
 ORDER BY mv.trend_score DESC;
@@ -31,8 +29,6 @@ SELECT
     mv.genre,
     mv.review_count,
     mv.avg_rating,
-    mv.total_likes,
-    mv.total_dislikes,
     mv.trend_score,
     RANK() OVER (PARTITION BY mv.genre ORDER BY mv.trend_score DESC) AS genre_rank
 FROM media_trending_mv mv

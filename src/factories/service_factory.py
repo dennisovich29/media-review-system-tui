@@ -51,8 +51,11 @@ class ServiceFactory:
         media_svc = MediaService(media_repo)
         user_svc = UserService(user_repo)
         recommendation_svc = RecommendationService(media_repo, review_repo, genre_sub_repo)
-        notification_svc = NotificationService(notif_repo, genre_sub_repo)
+        notification_svc = NotificationService(notif_repo, genre_sub_repo, user_repo)
         export_svc = ExportService(review_repo)
+
+        # Observer pattern: NotificationService observes ReviewService
+        review_svc.register_observer(notification_svc)
 
         return {
             "review": review_svc,

@@ -1,6 +1,6 @@
 """Parse bulk review import files (JSON and CSV).
 
-Expected row schema: ``media_title, rating, vote, body``.
+Expected row schema: ``media_title, rating, body``.
 """
 
 from __future__ import annotations
@@ -21,21 +21,21 @@ def parse_review_file(file_path: str) -> list[dict[str, Any]]:
     JSON format::
 
         [
-            {"media_title": "...", "rating": 4, "vote": "like", "body": "..."},
+            {"media_title": "...", "rating": 4, "body": "..."},
             ...
         ]
 
     CSV format (header row required)::
 
-        media_title,rating,vote,body
-        Some Movie,4,like,Great film!
+        media_title,rating,body
+        Some Movie,4,Great film!
 
     Args:
         file_path: Path to the import file.
 
     Returns:
         A list of dicts each containing ``media_title``, ``rating``,
-        ``vote``, ``body``.
+        ``body``.
 
     Raises:
         ValidationError: If the file format is unsupported, the file cannot
@@ -56,7 +56,7 @@ def parse_review_file(file_path: str) -> list[dict[str, Any]]:
         )
 
 
-_REQUIRED_FIELDS = {"media_title", "rating", "vote", "body"}
+_REQUIRED_FIELDS = {"media_title", "rating", "body"}
 
 
 def _parse_json(path: Path) -> list[dict[str, Any]]:
@@ -111,6 +111,5 @@ def _normalise_row(row: dict[str, Any]) -> dict[str, Any]:
     return {
         "media_title": str(row["media_title"]).strip(),
         "rating": int(row["rating"]),
-        "vote": str(row["vote"]).strip().lower(),
         "body": str(row["body"]).strip(),
     }

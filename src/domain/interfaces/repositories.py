@@ -13,8 +13,13 @@ class IMediaRepository(ABC):
     """Interface for media persistence."""
 
     @abstractmethod
-    async def seed_bulk(self, media_items: list[dict[str, Any]]) -> int:
-        """Insert multiple media items in bulk. Returns count inserted."""
+    async def seed_bulk(
+        self,
+        movies: list[dict[str, Any]],
+        shows: list[dict[str, Any]],
+        music: list[dict[str, Any]],
+    ) -> int:
+        """Insert seed data into the three separate tables. Returns count inserted."""
         ...
 
     @abstractmethod
@@ -107,7 +112,7 @@ class IReviewRepository(ABC):
 
 
 class IUserRepository(ABC):
-    """Interface for user persistence and session management."""
+    """Interface for user persistence."""
 
     @abstractmethod
     async def create(self, user: dict[str, Any]) -> dict[str, Any]:
@@ -124,34 +129,14 @@ class IUserRepository(ABC):
         """Retrieve a user by ID."""
         ...
 
-    @abstractmethod
-    async def update_last_login(self, user_id: str, timestamp: str) -> None:
-        """Update the user's last_login timestamp."""
-        ...
-
-    @abstractmethod
-    async def create_session(self, session: dict[str, Any]) -> dict[str, Any]:
-        """Create a session record (PID-based)."""
-        ...
-
-    @abstractmethod
-    async def get_session_by_pid(self, pid: int) -> dict[str, Any] | None:
-        """Retrieve the session for a given PID."""
-        ...
-
-    @abstractmethod
-    async def delete_session(self, pid: int) -> None:
-        """Delete the session for a given PID."""
-        ...
-
-    @abstractmethod
-    async def cleanup_stale_pids(self, active_pids: list[int]) -> int:
-        """Remove sessions whose PIDs are no longer alive. Returns count removed."""
-        ...
-
 
 class INotificationRepository(ABC):
     """Interface for notification persistence."""
+
+    @abstractmethod
+    async def create(self, notification: dict[str, Any]) -> dict[str, Any]:
+        """Insert a new notification row."""
+        ...
 
     @abstractmethod
     async def get_unread_by_user(

@@ -21,8 +21,6 @@ DEFAULT_POLL_INTERVAL_SECONDS: float = 5.0
 # Database
 DEFAULT_DB_PATH: str = "media_reviews.db"
 
-# Faker seeding
-SEED_COUNT_PER_TYPE: int = 20
 
 # Display symbols
 SYMBOL_LIKE: str = "👍"

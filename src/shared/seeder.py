@@ -1,121 +1,87 @@
-"""Faker-based media seeder — seeds 20 movies, 20 web shows, 20 songs on first DB creation.
+"""Media seeder — seeds real movies, shows, and music into separate tables.
 
-Idempotent: checks media count before seeding to avoid duplicates on re-run.
-Uses MediaFactory for entity creation.
+Idempotent: checks count before seeding to avoid duplicates on re-run.
 """
 
 from __future__ import annotations
 
-import random
+import uuid
+from datetime import datetime, timezone
 from typing import Any
 
-from faker import Faker
-
-from src.domain.enums import Genre, MediaType
 from src.domain.interfaces.repositories import IMediaRepository
-from src.factories.media_factory import MediaFactory
-from src.shared.constants import SEED_COUNT_PER_TYPE
 from src.shared.logger import get_logger
 
 logger = get_logger("seeder")
 
-# Genre pools per media type
-_MOVIE_GENRES = [
-    Genre.ACTION, Genre.COMEDY, Genre.DRAMA, Genre.HORROR,
-    Genre.SCI_FI, Genre.THRILLER, Genre.ROMANCE, Genre.DOCUMENTARY,
+
+def _uid() -> str:
+    return str(uuid.uuid4())
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat()
+
+
+# ── Real seed data ────────────────────────────────────────────────────
+
+MOVIES: list[dict[str, Any]] = [
+    {"id": _uid(), "title": "The Shawshank Redemption", "genre": "Drama", "year": 1994, "director": "Frank Darabont", "created_at": _now()},
+    {"id": _uid(), "title": "The Dark Knight", "genre": "Action", "year": 2008, "director": "Christopher Nolan", "created_at": _now()},
+    {"id": _uid(), "title": "Inception", "genre": "Sci-Fi", "year": 2010, "director": "Christopher Nolan", "created_at": _now()},
+    {"id": _uid(), "title": "Pulp Fiction", "genre": "Drama", "year": 1994, "director": "Quentin Tarantino", "created_at": _now()},
+    {"id": _uid(), "title": "The Godfather", "genre": "Drama", "year": 1972, "director": "Francis Ford Coppola", "created_at": _now()},
+    {"id": _uid(), "title": "Interstellar", "genre": "Sci-Fi", "year": 2014, "director": "Christopher Nolan", "created_at": _now()},
+    {"id": _uid(), "title": "The Matrix", "genre": "Action", "year": 1999, "director": "Wachowskis", "created_at": _now()},
+    {"id": _uid(), "title": "Forrest Gump", "genre": "Comedy", "year": 1994, "director": "Robert Zemeckis", "created_at": _now()},
+    {"id": _uid(), "title": "Fight Club", "genre": "Thriller", "year": 1999, "director": "David Fincher", "created_at": _now()},
+    {"id": _uid(), "title": "The Conjuring", "genre": "Horror", "year": 2013, "director": "James Wan", "created_at": _now()},
+    {"id": _uid(), "title": "Titanic", "genre": "Romance", "year": 1997, "director": "James Cameron", "created_at": _now()},
+    {"id": _uid(), "title": "Planet Earth", "genre": "Documentary", "year": 2006, "director": "Alastair Fothergill", "created_at": _now()},
+    {"id": _uid(), "title": "Avengers: Endgame", "genre": "Action", "year": 2019, "director": "Russo Brothers", "created_at": _now()},
+    {"id": _uid(), "title": "Parasite", "genre": "Thriller", "year": 2019, "director": "Bong Joon-ho", "created_at": _now()},
+    {"id": _uid(), "title": "The Notebook", "genre": "Romance", "year": 2004, "director": "Nick Cassavetes", "created_at": _now()},
 ]
-_SHOW_GENRES = [
-    Genre.ACTION, Genre.COMEDY, Genre.DRAMA, Genre.HORROR,
-    Genre.SCI_FI, Genre.THRILLER, Genre.ROMANCE, Genre.DOCUMENTARY,
+
+SHOWS: list[dict[str, Any]] = [
+    {"id": _uid(), "title": "Breaking Bad", "genre": "Drama", "seasons": 5, "platform": "Netflix", "created_at": _now()},
+    {"id": _uid(), "title": "Stranger Things", "genre": "Sci-Fi", "seasons": 4, "platform": "Netflix", "created_at": _now()},
+    {"id": _uid(), "title": "Game of Thrones", "genre": "Drama", "seasons": 8, "platform": "HBO Max", "created_at": _now()},
+    {"id": _uid(), "title": "The Office", "genre": "Comedy", "seasons": 9, "platform": "Netflix", "created_at": _now()},
+    {"id": _uid(), "title": "Friends", "genre": "Comedy", "seasons": 10, "platform": "HBO Max", "created_at": _now()},
+    {"id": _uid(), "title": "Money Heist", "genre": "Thriller", "seasons": 5, "platform": "Netflix", "created_at": _now()},
+    {"id": _uid(), "title": "The Mandalorian", "genre": "Action", "seasons": 3, "platform": "Disney+", "created_at": _now()},
+    {"id": _uid(), "title": "Wednesday", "genre": "Horror", "seasons": 1, "platform": "Netflix", "created_at": _now()},
+    {"id": _uid(), "title": "The Crown", "genre": "Drama", "seasons": 6, "platform": "Netflix", "created_at": _now()},
+    {"id": _uid(), "title": "Our Planet", "genre": "Documentary", "seasons": 2, "platform": "Netflix", "created_at": _now()},
+    {"id": _uid(), "title": "Squid Game", "genre": "Thriller", "seasons": 2, "platform": "Netflix", "created_at": _now()},
+    {"id": _uid(), "title": "The Boys", "genre": "Action", "seasons": 4, "platform": "Amazon Prime", "created_at": _now()},
+    {"id": _uid(), "title": "Bridgerton", "genre": "Romance", "seasons": 3, "platform": "Netflix", "created_at": _now()},
+    {"id": _uid(), "title": "Loki", "genre": "Sci-Fi", "seasons": 2, "platform": "Disney+", "created_at": _now()},
+    {"id": _uid(), "title": "Black Mirror", "genre": "Sci-Fi", "seasons": 6, "platform": "Netflix", "created_at": _now()},
 ]
-_SONG_GENRES = [
-    Genre.POP, Genre.ROCK, Genre.HIP_HOP, Genre.JAZZ,
-    Genre.ELECTRONIC, Genre.CLASSICAL,
+
+MUSIC: list[dict[str, Any]] = [
+    {"id": _uid(), "title": "Bohemian Rhapsody", "genre": "Rock", "artist": "Queen", "album": "A Night at the Opera", "created_at": _now()},
+    {"id": _uid(), "title": "Blinding Lights", "genre": "Pop", "artist": "The Weeknd", "album": "After Hours", "created_at": _now()},
+    {"id": _uid(), "title": "Lose Yourself", "genre": "Hip-Hop", "artist": "Eminem", "album": "8 Mile Soundtrack", "created_at": _now()},
+    {"id": _uid(), "title": "Shape of You", "genre": "Pop", "artist": "Ed Sheeran", "album": "Divide", "created_at": _now()},
+    {"id": _uid(), "title": "Stairway to Heaven", "genre": "Rock", "artist": "Led Zeppelin", "album": "Led Zeppelin IV", "created_at": _now()},
+    {"id": _uid(), "title": "Take Five", "genre": "Jazz", "artist": "Dave Brubeck", "album": "Time Out", "created_at": _now()},
+    {"id": _uid(), "title": "Strobe", "genre": "Electronic", "artist": "Deadmau5", "album": "For Lack of a Better Name", "created_at": _now()},
+    {"id": _uid(), "title": "Clair de Lune", "genre": "Classical", "artist": "Claude Debussy", "album": "Suite Bergamasque", "created_at": _now()},
+    {"id": _uid(), "title": "Billie Jean", "genre": "Pop", "artist": "Michael Jackson", "album": "Thriller", "created_at": _now()},
+    {"id": _uid(), "title": "Smells Like Teen Spirit", "genre": "Rock", "artist": "Nirvana", "album": "Nevermind", "created_at": _now()},
+    {"id": _uid(), "title": "HUMBLE.", "genre": "Hip-Hop", "artist": "Kendrick Lamar", "album": "DAMN.", "created_at": _now()},
+    {"id": _uid(), "title": "Get Lucky", "genre": "Electronic", "artist": "Daft Punk", "album": "Random Access Memories", "created_at": _now()},
+    {"id": _uid(), "title": "So What", "genre": "Jazz", "artist": "Miles Davis", "album": "Kind of Blue", "created_at": _now()},
+    {"id": _uid(), "title": "Someone Like You", "genre": "Pop", "artist": "Adele", "album": "21", "created_at": _now()},
+    {"id": _uid(), "title": "Hotel California", "genre": "Rock", "artist": "Eagles", "album": "Hotel California", "created_at": _now()},
 ]
-
-_PLATFORMS = ["Netflix", "Amazon Prime", "Disney+", "Hulu", "HBO Max", "Apple TV+"]
-
-fake = Faker()
-Faker.seed(42)
-random.seed(42)
-
-factory = MediaFactory()
-
-
-def _generate_movies(count: int) -> list[dict[str, Any]]:
-    """Generate seed data dicts for Movie entities."""
-    items: list[dict[str, Any]] = []
-    for _ in range(count):
-        movie = factory.create(
-            MediaType.MOVIE.value,
-            title=fake.catch_phrase(),
-            genre=random.choice(_MOVIE_GENRES).value,
-            year=random.randint(1980, 2025),
-            director=fake.name(),
-        )
-        items.append({
-            "id": movie.id,
-            "title": movie.title,
-            "media_type": movie.media_type,
-            "genre": movie.genre,
-            "year": movie.year,
-            "director": movie.director,
-            "created_at": movie.created_at,
-        })
-    return items
-
-
-def _generate_web_shows(count: int) -> list[dict[str, Any]]:
-    """Generate seed data dicts for WebShow entities."""
-    items: list[dict[str, Any]] = []
-    for _ in range(count):
-        show = factory.create(
-            MediaType.WEB_SHOW.value,
-            title=fake.bs().title(),
-            genre=random.choice(_SHOW_GENRES).value,
-            seasons=random.randint(1, 10),
-            platform=random.choice(_PLATFORMS),
-        )
-        items.append({
-            "id": show.id,
-            "title": show.title,
-            "media_type": show.media_type,
-            "genre": show.genre,
-            "seasons": show.seasons,
-            "platform": show.platform,
-            "created_at": show.created_at,
-        })
-    return items
-
-
-def _generate_songs(count: int) -> list[dict[str, Any]]:
-    """Generate seed data dicts for Song entities."""
-    items: list[dict[str, Any]] = []
-    for _ in range(count):
-        song = factory.create(
-            MediaType.SONG.value,
-            title=fake.sentence(nb_words=3).rstrip("."),
-            genre=random.choice(_SONG_GENRES).value,
-            artist=fake.name(),
-            album=fake.catch_phrase(),
-        )
-        items.append({
-            "id": song.id,
-            "title": song.title,
-            "media_type": song.media_type,
-            "genre": song.genre,
-            "artist": song.artist,
-            "album": song.album,
-            "created_at": song.created_at,
-        })
-    return items
 
 
 async def seed_media(repository: IMediaRepository) -> int:
-    """Seed the database with Faker-generated media if empty.
-
-    Args:
-        repository: An ``IMediaRepository`` implementation.
+    """Seed the database with real media data if empty.
 
     Returns:
         Number of media items seeded (0 if already populated).
@@ -125,11 +91,6 @@ async def seed_media(repository: IMediaRepository) -> int:
         logger.info("Database already has %d media items — skipping seed.", existing)
         return 0
 
-    all_items: list[dict[str, Any]] = []
-    all_items.extend(_generate_movies(SEED_COUNT_PER_TYPE))
-    all_items.extend(_generate_web_shows(SEED_COUNT_PER_TYPE))
-    all_items.extend(_generate_songs(SEED_COUNT_PER_TYPE))
-
-    count = await repository.seed_bulk(all_items)
-    logger.info("Seeded %d media items (%d per type).", count, SEED_COUNT_PER_TYPE)
+    count = await repository.seed_bulk(MOVIES, SHOWS, MUSIC)
+    logger.info("Seeded %d media items.", count)
     return count

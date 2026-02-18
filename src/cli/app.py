@@ -1,4 +1,4 @@
-"""CLI Application — REPL loop with argparse command parsing."""
+"""CLI Application — REPL loop with argparse-based command dispatching."""
 
 from __future__ import annotations
 
@@ -9,46 +9,82 @@ import sys
 from typing import Any
 
 from src.cli.helpers.display import print_error, print_info, print_warning
-from src.cli.menus.auth_menu import handle_login, handle_logout, handle_register
-from src.cli.menus.bulk_import_menu import handle_import
-from src.cli.menus.export_menu import handle_export
-from src.cli.menus.home_menu import handle_menu
-from src.cli.menus.notifications_menu import handle_notifications
-from src.cli.menus.profile_menu import handle_profile
-from src.cli.menus.recommendations_menu import handle_recommend
-from src.cli.menus.review_detail_menu import handle_review_show
-from src.cli.menus.review_list_menu import handle_review_list
-from src.cli.menus.review_menu import handle_review_add
-from src.cli.menus.subscriptions_menu import handle_subscribe, handle_unsubscribe
-from src.cli.menus.trending_menu import handle_trending
+from src.cli.commands.auth_cmd import handle_login, handle_logout, handle_register
+from src.cli.commands.import_cmd import handle_import
+from src.cli.commands.export_cmd import handle_export
+from src.cli.commands.help_cmd import handle_help
+from src.cli.commands.notifications_cmd import handle_notifications
+from src.cli.commands.profile_cmd import handle_profile
+from src.cli.commands.recommend_cmd import handle_recommend
+from src.cli.commands.review_show_cmd import handle_review_show
+from src.cli.commands.review_list_cmd import handle_review_list
+from src.cli.commands.review_add_cmd import handle_review_add
+from src.cli.commands.subscribe_cmd import handle_subscribe, handle_unsubscribe
+from src.cli.commands.trending_cmd import handle_trending
 from src.factories.service_factory import ServiceFactory
 from src.repositories.sqlite.connection import DatabaseManager
-from src.repositories.sqlite.notification_repository import NotificationRepository
 from src.shared.config import Settings
-from src.shared.constants import SYMBOL_NOTIFICATION
 from src.shared.logger import get_logger
-from src.threading.notification_poller import NotificationPoller
 
 logger = get_logger("app")
 
+# ---------------------------------------------------------------------------
+# Command table — maps command name → handler coroutine
+# Every handler has the signature:  async def handler(args, services) -> None
+# ---------------------------------------------------------------------------
+_COMMAND_TABLE: dict[str, Any] = {}
+
+
+def _register_commands() -> None:
+    """Populate the command dispatch table."""
+    _COMMAND_TABLE.update({
+        "login":         handle_login,
+        "register":      handle_register,
+        "logout":        handle_logout,
+        "trending":      handle_trending,
+        "recommend":     handle_recommend,
+        "profile":       handle_profile,
+        "export":        handle_export,
+        "notifications": handle_notifications,
+        "subscribe":     handle_subscribe,
+        "unsubscribe":   handle_unsubscribe,
+        "import":        handle_import,
+        "help":          handle_help,
+    })
+
+
+# ---------------------------------------------------------------------------
+# Argparse parser — defines every command & its arguments
+# ---------------------------------------------------------------------------
 
 def _build_parser() -> argparse.ArgumentParser:
-    """Build the argparse parser with all subcommands."""
+    """Build the argparse parser with all subcommands and inline arguments."""
     parser = argparse.ArgumentParser(
         prog="mrs", description="Media Review System", add_help=False,
     )
     sub = parser.add_subparsers(dest="command")
 
-    # Auth
-    sub.add_parser("login", help="Log in")
-    sub.add_parser("register", help="Register a new account")
+    # Auth — support inline --username / --password
+    login_p = sub.add_parser("login", help="Log in")
+    login_p.add_argument("--username", type=str, default=None, help="Username")
+    login_p.add_argument("--password", type=str, default=None, help="Password")
+
+    reg_p = sub.add_parser("register", help="Register a new account")
+    reg_p.add_argument("--username", type=str, default=None, help="Username")
+    reg_p.add_argument("--password", type=str, default=None, help="Password")
+
     sub.add_parser("logout", help="Log out")
 
-    # Review
+    # Review subcommands
     review_parser = sub.add_parser("review", help="Review commands")
     review_sub = review_parser.add_subparsers(dest="review_command")
 
     review_add = review_sub.add_parser("add", help="Add a review")
+    review_add.add_argument("--media", type=str, default=None, help="Media title to search")
+    review_add.add_argument("--media-id", type=str, default=None, help="Media ID (from search results)")
+    review_add.add_argument("--rating", type=int, default=None, help="Rating 1-5")
+    review_add.add_argument("--vote", type=str, default=None, choices=["like", "dislike"], help="like or dislike")
+    review_add.add_argument("--body", type=str, default=None, help="Review body text")
 
     review_list = review_sub.add_parser("list", help="List reviews")
     review_list.add_argument("--genre", type=str, default=None)
@@ -84,17 +120,20 @@ def _build_parser() -> argparse.ArgumentParser:
     import_parser = sub.add_parser("import", help="Bulk import reviews")
     import_parser.add_argument("file", type=str)
 
-    # Menu / help
-    sub.add_parser("menu", help="Show command list")
-    sub.add_parser("help", help="Show command list")
+    # Help / exit
+    sub.add_parser("help", help="Show command reference")
     sub.add_parser("exit", help="Exit")
     sub.add_parser("quit", help="Exit")
 
     return parser
 
 
+# ---------------------------------------------------------------------------
+# REPL entry point
+# ---------------------------------------------------------------------------
+
 async def run() -> None:
-    """Main application entry point — REPL loop."""
+    """Main application entry point — command-based REPL loop."""
     settings = Settings()
 
     # Initialize database
@@ -109,14 +148,10 @@ async def run() -> None:
     media_svc = services["media"]
     await media_svc.seed_if_empty()
 
-    # Clean stale sessions
     user_svc = services["user"]
-    await user_svc.cleanup_stale_sessions()
 
-    # Create notification poller
-    notif_repo = NotificationRepository(db)
-    poller = NotificationPoller(notif_repo)
-    services["poller"] = poller
+    # Register command table
+    _register_commands()
 
     # Build parser
     parser = _build_parser()
@@ -126,56 +161,49 @@ async def run() -> None:
         import asyncio
         print("\n")
         print_info("Shutting down...")
-        poller.stop()
-        # Schedule cleanup
         loop = asyncio.get_event_loop()
         loop.create_task(_cleanup(services, db))
 
     signal.signal(signal.SIGINT, _signal_handler)
 
-    print_info("Media Review System — type 'menu' for commands, 'exit' to quit.")
+    print_info("Media Review System — type 'help' for commands, 'exit' to quit.")
 
     # REPL loop
     while True:
         try:
-            # Notification banner
-            if user_svc.is_authenticated and poller.unread_count > 0:
-                print(f"  {SYMBOL_NOTIFICATION} {poller.unread_count} new notification(s)")
-
-            prompt = f"({user_svc.current_username}) > " if user_svc.is_authenticated else "> "
+            prompt = f"({user_svc.current_username}) mrs> " if user_svc.is_authenticated else "mrs> "
             raw = input(prompt).strip()
 
             if not raw:
                 continue
 
-            # Parse command
+            # Tokenize
             try:
                 tokens = shlex.split(raw)
             except ValueError:
                 tokens = raw.split()
 
+            # Parse
             try:
                 args = parser.parse_args(tokens)
             except SystemExit:
-                print_warning("Unknown command. Type 'menu' for help.")
+                print_warning("Unknown command. Type 'help' for available commands.")
                 continue
 
             command = args.command
 
             if command in ("exit", "quit"):
                 if user_svc.is_authenticated:
-                    poller.stop()
                     await user_svc.logout()
                 print_info("Goodbye!")
                 break
 
-            # Dispatch
+            # Dispatch via command table or review sub-commands
             await _dispatch(command, args, services)
 
         except KeyboardInterrupt:
             print()
             if user_svc.is_authenticated:
-                poller.stop()
                 await user_svc.logout()
             print_info("Goodbye!")
             break
@@ -188,44 +216,30 @@ async def run() -> None:
     await db.close()
 
 
+# ---------------------------------------------------------------------------
+# Dispatcher
+# ---------------------------------------------------------------------------
+
 async def _dispatch(command: str, args: Any, services: dict[str, Any]) -> None:
-    """Route a parsed command to the correct handler."""
-    if command == "login":
-        await handle_login(services)
-    elif command == "register":
-        await handle_register(services)
-    elif command == "logout":
-        await handle_logout(services)
-    elif command == "review":
+    """Route a parsed command to its handler via the command table."""
+    # Handle the nested review sub-commands separately
+    if command == "review":
         review_cmd = getattr(args, "review_command", None)
         if review_cmd == "add":
-            await handle_review_add(services)
+            await handle_review_add(args, services)
         elif review_cmd == "list":
             await handle_review_list(args, services)
         elif review_cmd == "show":
             await handle_review_show(args, services)
         else:
-            print_warning("Usage: review [add|list|show]")
-    elif command == "trending":
-        await handle_trending(services)
-    elif command == "recommend":
-        await handle_recommend(services)
-    elif command == "profile":
-        await handle_profile(services)
-    elif command == "export":
-        await handle_export(args, services)
-    elif command == "notifications":
-        await handle_notifications(services)
-    elif command == "subscribe":
-        await handle_subscribe(args, services)
-    elif command == "unsubscribe":
-        await handle_unsubscribe(args, services)
-    elif command == "import":
-        await handle_import(args, services)
-    elif command in ("menu", "help"):
-        await handle_menu(services)
+            print_warning("Usage: review <add|list|show> [OPTIONS]")
+        return
+
+    handler = _COMMAND_TABLE.get(command)
+    if handler:
+        await handler(args, services)
     else:
-        print_warning("Unknown command. Type 'menu' for help.")
+        print_warning("Unknown command. Type 'help' for available commands.")
 
 
 async def _cleanup(services: dict[str, Any], db: DatabaseManager) -> None:

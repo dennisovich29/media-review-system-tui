@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from src.domain.entities.review import Review
-from src.domain.enums import VoteType
 from src.domain.exceptions import ValidationError
 from src.shared.constants import MAX_BODY_LENGTH, RATING_MAX, RATING_MIN
 
@@ -16,7 +15,6 @@ class ReviewFactory:
         user_id: str,
         media_id: str,
         rating: int,
-        vote: str,
         body: str,
     ) -> Review:
         """Create a validated ``Review`` entity.
@@ -25,7 +23,6 @@ class ReviewFactory:
             user_id: Reviewer's user ID.
             media_id: ID of the media being reviewed.
             rating: Integer rating, 1–5.
-            vote: ``"like"`` or ``"dislike"``.
             body: Review body text (non-empty, max ``MAX_BODY_LENGTH``).
 
         Returns:
@@ -44,8 +41,6 @@ class ReviewFactory:
             errors.append(
                 f"rating must be an integer between {RATING_MIN} and {RATING_MAX}."
             )
-        if vote not in (VoteType.LIKE.value, VoteType.DISLIKE.value):
-            errors.append("vote must be 'like' or 'dislike'.")
         if not body or not body.strip():
             errors.append("body is required.")
         elif len(body) > MAX_BODY_LENGTH:
@@ -60,6 +55,5 @@ class ReviewFactory:
             user_id=user_id,
             media_id=media_id,
             rating=rating,
-            vote=vote,
             body=body,
         )

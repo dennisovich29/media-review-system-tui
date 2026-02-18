@@ -33,6 +33,7 @@ from src.domain.interfaces.services import (
     IMediaService,
     INotificationService,
     IRecommendationService,
+    IReviewObserver,
     IReviewService,
     IUserService,
 )
@@ -138,6 +139,9 @@ class TestServiceContracts:
 
     def test_notification_service_honours_interface(self):
         _verify_implementation(INotificationService, NotificationService)
+
+    def test_notification_service_honours_observer_interface(self):
+        _verify_implementation(IReviewObserver, NotificationService)
 
     def test_no_extra_abstract_methods_left_services(self):
         """Service classes should have no remaining abstract methods."""

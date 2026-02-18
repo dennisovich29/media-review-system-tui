@@ -1,4 +1,4 @@
-"""SQLite implementation of IMediaRepository."""
+"""SQLite implementation of IMediaRepository — queries the media_all view."""
 
 from __future__ import annotations
 
@@ -13,40 +13,44 @@ logger = get_logger("media_repo")
 
 
 class MediaRepository(BaseRepository, IMediaRepository):
-    """Async SQLite media repository — read-only after Faker seeding."""
+    """Async SQLite media repository — 3 tables, 1 union view."""
 
     def __init__(self, db_manager: DatabaseManager) -> None:
         super().__init__(db_manager)
 
-    async def seed_bulk(self, media_items: list[dict[str, Any]]) -> int:
-        """Insert multiple media items in a single transaction."""
-        if not media_items:
-            return 0
-
+    async def seed_bulk(
+        self,
+        movies: list[dict[str, Any]],
+        shows: list[dict[str, Any]],
+        music: list[dict[str, Any]],
+    ) -> int:
+        """Insert seed data into the three separate tables."""
         conn = await self._get_conn()
-        sql = """
-            INSERT OR IGNORE INTO media
-                (id, title, media_type, genre, year, director, seasons, platform, artist, album, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-        """
-        rows = [
-            (
-                m["id"], m["title"], m["media_type"], m["genre"],
-                m.get("year"), m.get("director"),
-                m.get("seasons"), m.get("platform"),
-                m.get("artist"), m.get("album"),
-                m["created_at"],
+
+        if movies:
+            await conn.executemany(
+                "INSERT OR IGNORE INTO movies (id, title, genre, year, director, created_at) VALUES (?,?,?,?,?,?)",
+                [(m["id"], m["title"], m["genre"], m.get("year"), m.get("director"), m["created_at"]) for m in movies],
             )
-            for m in media_items
-        ]
-        await conn.executemany(sql, rows)
+        if shows:
+            await conn.executemany(
+                "INSERT OR IGNORE INTO shows (id, title, genre, seasons, platform, created_at) VALUES (?,?,?,?,?,?)",
+                [(s["id"], s["title"], s["genre"], s.get("seasons"), s.get("platform"), s["created_at"]) for s in shows],
+            )
+        if music:
+            await conn.executemany(
+                "INSERT OR IGNORE INTO music (id, title, genre, artist, album, created_at) VALUES (?,?,?,?,?,?)",
+                [(m["id"], m["title"], m["genre"], m.get("artist"), m.get("album"), m["created_at"]) for m in music],
+            )
+
         await conn.commit()
-        logger.info("Seeded %d media items.", len(rows))
-        return len(rows)
+        total = len(movies) + len(shows) + len(music)
+        logger.info("Seeded %d media items.", total)
+        return total
 
     async def get_by_id(self, media_id: str) -> dict[str, Any] | None:
-        """Retrieve a single media item by ID."""
-        return await self._fetch_one("SELECT * FROM media WHERE id = ?", (media_id,))
+        """Retrieve a single media item by ID (from the union view)."""
+        return await self._fetch_one("SELECT * FROM media_all WHERE id = ?", (media_id,))
 
     async def get_all(
         self,
@@ -69,7 +73,7 @@ class MediaRepository(BaseRepository, IMediaRepository):
 
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
         offset = (page - 1) * page_size
-        sql = f"SELECT * FROM media {where} ORDER BY title ASC LIMIT ? OFFSET ?"
+        sql = f"SELECT * FROM media_all {where} ORDER BY title ASC LIMIT ? OFFSET ?"
         params.extend([page_size, offset])
         return await self._fetch_all(sql, tuple(params))
 
@@ -78,13 +82,13 @@ class MediaRepository(BaseRepository, IMediaRepository):
     ) -> list[dict[str, Any]]:
         """Search media by keyword in title (case-insensitive LIKE)."""
         offset = (page - 1) * page_size
-        sql = "SELECT * FROM media WHERE title LIKE ? ORDER BY title ASC LIMIT ? OFFSET ?"
+        sql = "SELECT * FROM media_all WHERE title LIKE ? ORDER BY title ASC LIMIT ? OFFSET ?"
         return await self._fetch_all(sql, (f"%{keyword}%", page_size, offset))
 
     async def get_by_title(self, title: str) -> dict[str, Any] | None:
         """Retrieve a single media item by exact title (case-insensitive)."""
         return await self._fetch_one(
-            "SELECT * FROM media WHERE LOWER(title) = LOWER(?)", (title,)
+            "SELECT * FROM media_all WHERE LOWER(title) = LOWER(?)", (title,)
         )
 
     async def count(
@@ -102,5 +106,5 @@ class MediaRepository(BaseRepository, IMediaRepository):
             params.append(genre)
 
         where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-        row = await self._fetch_one(f"SELECT COUNT(*) AS cnt FROM media {where}", tuple(params))
+        row = await self._fetch_one(f"SELECT COUNT(*) AS cnt FROM media_all {where}", tuple(params))
         return row["cnt"] if row else 0
