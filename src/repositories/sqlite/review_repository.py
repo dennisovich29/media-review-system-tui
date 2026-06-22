@@ -64,7 +64,7 @@ class ReviewRepository(BaseRepository, IReviewRepository):
             SELECT r.*, m.title AS media_title, m.media_type, m.genre AS media_genre,
                    u.username AS reviewer
             FROM reviews r
-            JOIN media m ON m.id = r.media_id
+            JOIN media_all m ON m.id = r.media_id
             JOIN users u ON u.id = r.user_id
             WHERE r.id = ?
         """
@@ -110,7 +110,7 @@ class ReviewRepository(BaseRepository, IReviewRepository):
             SELECT r.*, m.title AS media_title, m.media_type, m.genre AS media_genre,
                    u.username AS reviewer
             FROM reviews r
-            JOIN media m ON m.id = r.media_id
+            JOIN media_all m ON m.id = r.media_id
             JOIN users u ON u.id = r.user_id
             {where}
             ORDER BY {order_col} {direction}
@@ -127,7 +127,7 @@ class ReviewRepository(BaseRepository, IReviewRepository):
         sql = """
             SELECT r.*, m.title AS media_title, m.media_type, m.genre AS media_genre
             FROM reviews r
-            JOIN media m ON m.id = r.media_id
+            JOIN media_all m ON m.id = r.media_id
             WHERE r.user_id = ?
             ORDER BY r.created_at DESC
             LIMIT ? OFFSET ?
@@ -155,7 +155,7 @@ class ReviewRepository(BaseRepository, IReviewRepository):
         genres = await self._fetch_all(
             """
             SELECT m.genre, COUNT(*) AS count
-            FROM reviews r JOIN media m ON m.id = r.media_id
+            FROM reviews r JOIN media_all m ON m.id = r.media_id
             WHERE r.user_id = ?
             GROUP BY m.genre ORDER BY count DESC
             """,
@@ -166,7 +166,7 @@ class ReviewRepository(BaseRepository, IReviewRepository):
         active_type = await self._fetch_one(
             """
             SELECT m.media_type, COUNT(*) AS count
-            FROM reviews r JOIN media m ON m.id = r.media_id
+            FROM reviews r JOIN media_all m ON m.id = r.media_id
             WHERE r.user_id = ?
             GROUP BY m.media_type ORDER BY count DESC LIMIT 1
             """,
@@ -257,7 +257,7 @@ class ReviewRepository(BaseRepository, IReviewRepository):
         sql = f"""
             SELECT COUNT(*) AS cnt
             FROM reviews r
-            JOIN media m ON m.id = r.media_id
+            JOIN media_all m ON m.id = r.media_id
             {where}
         """
         row = await self._fetch_one(sql, tuple(params))

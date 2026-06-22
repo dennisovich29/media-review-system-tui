@@ -1,197 +1,249 @@
-# Media Review System (CLI)
+# Media Review System — CLI
 
-A terminal-based media review system built with Python. Review **Movies**, **Web Shows**, and **Songs** with 1–5 star ratings, like/dislike votes, trending analytics, genre subscriptions, and personalized recommendations — all from a REPL command line.
-
----
-
-## Architecture
-
-Four-layer design with strict dependency flow:
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│  CLI Layer (src/cli/)                                        │
-│  argparse REPL · menu handlers · display helpers             │
-├──────────────────────────────────────────────────────────────┤
-│  Service Layer (src/services/)                               │
-│  ReviewService · MediaService · UserService                  │
-│  RecommendationService · NotificationService · ExportService │
-├──────────────────────────────────────────────────────────────┤
-│  Repository Layer (src/repositories/)                        │
-│  BaseRepository · 5 concrete SQLite repos                    │
-├──────────────────────────────────────────────────────────────┤
-│  Domain Layer (src/domain/)                                  │
-│  Entities · Enums · Value Objects · Interfaces · Exceptions  │
-└──────────────────────────────────────────────────────────────┘
-     Cross-cutting: factories/ · decorators/ · shared/ · threading/
-```
-
-- **Domain** — pure Python, zero I/O, no framework dependencies
-- **Repositories** — async SQLite via aiosqlite, WAL mode, foreign keys
-- **Services** — business logic, validation, orchestration
-- **CLI** — thin presentation layer; zero business logic
+A Python command-line media review system featuring **Movies**, **Web Shows**, and **Music** with ratings, trending scores, genre-based recommendations, and notification subscriptions.
 
 ---
 
-## Prerequisites
+## ✅ Mentor Requirements Checklist
 
-- **Python 3.11+** (tested with 3.13)
-- **[uv](https://docs.astral.sh/uv/)** package manager
+| # | Requirement | Status |
+|---|-------------|--------|
+| 1 | **Multithreading** — 4 concurrency modes (`seq`, `thread`, `async`, `multiprocessing`) via `--concurrency` flag | ✅ |
+| 2 | **Factory Pattern** — `MediaFactory` registry for Movie / Show / Music entities | ✅ |
+| 3 | **Observer Pattern** — `ReviewService` (Subject) → `NotificationService` (Observer) | ✅ |
+| 4 | **User Identity via `--as`** — inline `--as <username>` flag, auto-creates users in SQLite | ✅ |
+| 5 | **Recommendation System** — genre-based recommendations via `vw_genre_rankings` | ✅ |
+| 6 | **5 000-Record CSV Benchmark** — `generate_csv.py` + `benchmark.py` comparing all 4 modes | ✅ |
 
 ---
 
 ## Quick Start
 
+### Prerequisites
+
+- **Python 3.11+** (tested with 3.13)
+- **[uv](https://docs.astral.sh/uv/)** package manager
+
+### Install & Seed
+
 ```bash
-# Clone & enter
-cd Review_System_TUI
-
-# Install dependencies
-uv sync
-
-# Run the application
-uv run python -m src.main
-
-# Or use the entry point
-uv run media-review
+uv sync                                        # install dependencies
+uv run python media_review.py --list           # auto-seeds 45 media items on first run
 ```
 
-On first launch the system seeds **60 media items** (20 movies, 20 web shows, 20 songs) automatically.
-
-> 📖 See the full [Implementation Example](specs/001-media-review-system/implementation-example.md) for a step-by-step CLI walkthrough with sample output.
-
 ---
 
-## CLI Command Reference
+## Commands
 
-### Authentication
+### 1. List All Media
 
-| Command | Auth? | Description |
-|---------|-------|-------------|
-| `register` | — | Create a new account (auto-login) |
-| `login` | — | Log in with username + password |
-| `logout` | 🔒 | End session |
-
-### Reviews
-
-| Command | Auth? | Description |
-|---------|-------|-------------|
-| `review add` | 🔒 | Search for media, then rate (1–5), vote (like/dislike), and write a review |
-| `review list` | 🔓 | Paginated review listing |
-| `review list --genre Action` | 🔓 | Filter by genre |
-| `review list --sort rating` | 🔓 | Sort by field |
-| `review list --search "dark"` | 🔓 | Full-text search in review body / media title |
-| `review list --mine` | 🔒 | Show only your reviews |
-| `review list --page 2` | 🔓 | Pagination |
-| `review show <id>` | 🔓 | Full review detail |
-
-### Discovery
-
-| Command | Auth? | Description |
-|---------|-------|-------------|
-| `trending` | 🔓 | All-time trending media ranked by trend score |
-| `recommend` | 🔒 | Genre-based recommendations (based on subscriptions) |
-
-### Notifications & Subscriptions
-
-| Command | Auth? | Description |
-|---------|-------|-------------|
-| `notifications` | 🔒 | View unread notifications (auto-marks as read) |
-| `subscribe <genre>` | 🔒 | Subscribe to a genre for notifications |
-| `unsubscribe <genre>` | 🔒 | Unsubscribe from a genre |
-
-### Data Management
-
-| Command | Auth? | Description |
-|---------|-------|-------------|
-| `export --format json --output reviews.json` | 🔒 | Export your reviews to JSON |
-| `export --format csv` | 🔒 | Export your reviews to CSV |
-| `import <file>` | 🔒 | Bulk import reviews from JSON/CSV file |
-| `profile` | 🔒 | View your stats (total reviews, avg rating, genre breakdown) |
-
-### Navigation
-
-| Command | Description |
-|---------|-------------|
-| `menu` / `help` | Show all commands with auth indicators |
-| `exit` / `quit` | Clean exit (auto-logout if authenticated) |
-| `Ctrl+C` | Signal exit with session cleanup |
-
-🔓 = available without login · 🔒 = requires login
-
----
-
-## Supported Genres
-
-**Film/TV**: Action, Comedy, Drama, Horror, Sci-Fi, Thriller, Romance, Documentary
-
-**Music**: Pop, Rock, Hip-Hop, Jazz, Electronic, Classical
-
----
-
-## Trending Score Formula
-
-```
-trend_score = review_count × 0.3 + avg_rating × 0.4 + (likes − dislikes) × 0.3
+```bash
+uv run python media_review.py --list
 ```
 
-Computed via SQLite trigger on every review INSERT and stored in a materialized view table (`media_trending_mv`).
+### 2. Add a Review
+
+```bash
+uv run python media_review.py --review "Inception" 5 "Mind-blowing film!" --as dennis
+```
+
+### 3. Bulk Import Reviews
+
+```bash
+uv run python media_review.py --bulk-review reviews.csv --as dennis
+uv run python media_review.py --bulk-review reviews.csv --as dennis --concurrency thread
+uv run python media_review.py --bulk-review reviews.csv --as dennis --concurrency multiprocessing
+```
+
+**Concurrency modes:**
+
+| Mode | Description |
+|------|-------------|
+| `seq` | Sequential `for`-loop (baseline) |
+| `thread` | `ThreadPoolExecutor` — OS threads |
+| `async` | `asyncio.gather` — cooperative (default) |
+| `multiprocessing` | `ProcessPoolExecutor` — separate processes |
+
+### 4. Search Media
+
+```bash
+uv run python media_review.py --search "dark"
+```
+
+### 5. Top Rated (Trending)
+
+```bash
+uv run python media_review.py --top-rated
+```
+
+### 6. Recommendations
+
+```bash
+uv run python media_review.py --recommend --as dennis
+```
+
+### 7. Notifications
+
+```bash
+uv run python media_review.py --notification --as dennis
+```
 
 ---
 
-## Bulk Import Format
+## Benchmark Experiment (5 000 Records)
 
-**JSON** (`import reviews.json`):
+```bash
+# Step 1: generate the CSV
+uv run python generate_csv.py            # → benchmark_reviews.csv (5 000 rows)
+
+# Step 2: run the benchmark
+uv run python benchmark.py               # compares all 4 modes, prints table
+```
+
+Sample output:
+
+```
+=================================================================
+  Benchmark: 5000 reviews × 4 concurrency modes
+=================================================================
+
+  Running [seq] …           12.340s  (ok=5000 fail=0)
+  Running [thread] …         4.210s  (ok=5000 fail=0)
+  Running [async] …          3.870s  (ok=5000 fail=0)
+  Running [multiprocessing]  5.620s  (ok=5000 fail=0)
+
+=================================================================
+  Mode                  Time (s)    Success     Failed
+  -------------------------------------------------------
+  seq                     12.340       5000          0
+  thread                   4.210       5000          0
+  async                    3.870       5000          0
+  multiprocessing          5.620       5000          0
+=================================================================
+
+  ⚡ Fastest: async (3.870s)
+```
+
+*(Times will vary by machine.)*
+
+---
+
+## Architecture
+
+### Design Patterns
+
+#### Factory Pattern — `MediaFactory`
+
+Registry-based factory in `src/factories/media_factory.py`. Each media type (Movie, Show, Music) is registered and instantiated through the factory.
+
+```
+MediaFactory.register(MediaType.MOVIE, Movie)
+MediaFactory.register(MediaType.SHOW,  Show)
+MediaFactory.register(MediaType.MUSIC, Music)
+entity = MediaFactory.create(MediaType.MOVIE, **kwargs)
+```
+
+#### Observer Pattern — Review → Notification
+
+`ReviewService` is the **Subject**; `NotificationService` is the **Observer**.
+
+```
+review_svc.register_observer(notification_svc)
+# After create_review() → notification_svc.on_review_created(event)
+```
+
+When a review is created, all users subscribed to that media's genre receive a notification — without `ReviewService` knowing anything about notifications.
+
+#### User Identity via `--as`
+
+Commands that need a user accept the `--as <username>` flag. The user is auto-created in SQLite on first use — no registration, no passwords, no external services:
+
+```bash
+uv run python media_review.py --review "Inception" 5 "Great" --as dennis
+#                                                             ^^^^^^^^^^^
+```
+
+### Database
+
+| Table | Purpose |
+|-------|---------|
+| `movies` | Movie-specific columns (year, director) |
+| `shows` | Show-specific columns (seasons, platform) |
+| `music` | Music-specific columns (artist, album) |
+| `media_all` | UNION ALL view of all 3 tables |
+| `reviews` | User reviews (1–5 rating + body) |
+| `users` | Auto-created users (just username) |
+| `genre_subscriptions` | Auto-subscribe on review (trigger) |
+| `notifications` | Genre-based notifications |
+| `media_trending_mv` | Materialised trending scores (trigger-maintained) |
+
+**Triggers:**
+- `trg_review_auto_subscribe` — auto-subscribes reviewer to the media's genre.
+- `trg_mv_review_insert` — updates the trending materialised view with `score = count×0.4 + avg_rating×0.6`.
+
+### Concurrency Modes (Multithreading)
+
+All four modes live in `src/services/review_service.py`:
+
+| Mode | Implementation | How it works |
+|------|---------------|--------------|
+| `seq` | `for row in rows: await process(row)` | One review at a time |
+| `async` | `asyncio.gather(*tasks)` | Cooperative concurrency on one thread |
+| `thread` | `ThreadPoolExecutor` + `run_in_executor` | Each thread gets its own event loop + DB connection |
+| `multiprocessing` | `ProcessPoolExecutor` + `run_in_executor` | Each process gets its own event loop + DB connection |
+
+Thread/multiprocessing workers use a standalone top-level function (`_worker_process_row`) that creates its own `aiosqlite` connection per worker, ensuring thread-safety and process isolation.
+
+---
+
+## Project Structure
+
+```
+src/
+├── main.py                  # CLI entry point (argparse, --as flag)
+├── domain/
+│   ├── entities/            # Movie, Show, Music, Review, User dataclasses
+│   ├── enums.py             # MediaType, Genre, SortField, SortOrder
+│   ├── exceptions.py        # Custom exception hierarchy
+│   └── interfaces/          # ABC interfaces for repos & services
+├── factories/
+│   ├── media_factory.py     # Registry-based media factory
+│   ├── review_factory.py    # Review entity factory
+│   └── service_factory.py   # DI wiring (repos → services → observers)
+├── repositories/sqlite/     # aiosqlite repositories
+├── services/
+│   ├── review_service.py    # Subject + 4 bulk-import concurrency modes
+│   ├── notification_service.py  # Observer (IReviewObserver)
+│   ├── recommendation_service.py
+│   └── ...
+├── shared/                  # Config, seeder, file parser, validators
+└── threading/               # WorkerPool, TaskRunner helpers
+
+generate_csv.py              # Generate 5 000-row benchmark CSV
+benchmark.py                 # Time all 4 concurrency modes
+media_review.py              # Convenience wrapper entry point
+```
+
+---
+
+## CSV / JSON Import Format
+
+**CSV** (header row required):
+
+```csv
+media_title,rating,body
+Inception,5,Mind-blowing visuals
+Breaking Bad,4,Slow start but amazing payoff
+```
+
+**JSON**:
+
 ```json
 [
-  {"media_title": "Inception", "rating": 5, "vote": "like", "body": "Masterpiece!"},
-  {"media_title": "The Matrix", "rating": 4, "vote": "like", "body": "Classic"}
+  {"media_title": "Inception", "rating": 5, "body": "Mind-blowing visuals"},
+  {"media_title": "Breaking Bad", "rating": 4, "body": "Slow start but amazing payoff"}
 ]
 ```
-
-**CSV** (`import reviews.csv`):
-```csv
-media_title,rating,vote,body
-Inception,5,like,Masterpiece!
-The Matrix,4,like,Classic
-```
-
----
-
-## Database
-
-- **Engine**: SQLite (via aiosqlite, async)
-- **Mode**: WAL (Write-Ahead Logging) for concurrent read/write
-- **Location**: `media_reviews.db` (configurable via `MRS_DB_PATH` env var)
-- **Schema**: 6 tables + 1 materialized view table + 3 triggers + 13 indexes + 2 SQL views
-
-See [specs/001-media-review-system/data-model.md](specs/001-media-review-system/data-model.md) for the full ERD and schema documentation.
-
----
-
-## Testing
-
-```bash
-# Run all tests
-uv run pytest -v
-
-# Run with coverage
-uv run pytest --cov=src -v
-
-# Run specific test category
-uv run pytest tests/unit/ -v          # Unit tests (mocked)
-uv run pytest tests/integration/ -v   # Integration tests (in-memory SQLite)
-uv run pytest tests/contract/ -v      # Contract tests (ABC verification)
-```
-
-### Test Categories
-
-| Category | Location | Description |
-|----------|----------|-------------|
-| Unit | `tests/unit/` | Domain entities, factories, services (mocked repos) |
-| Integration | `tests/integration/` | Full DB tests — repos, triggers, views, threading, E2E |
-| Contract | `tests/contract/` | ABC interface compliance verification |
-| Performance | `tests/integration/test_performance.py` | Latency on 10k review dataset |
 
 ---
 
@@ -200,44 +252,7 @@ uv run pytest tests/contract/ -v      # Contract tests (ABC verification)
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `MRS_DB_PATH` | `media_reviews.db` | SQLite database file path |
-| `MRS_LOG_LEVEL` | `INFO` | Logging verbosity |
-
----
-
-## Project Structure
-
-```
-src/
-├── domain/                  # Layer 1 — Pure domain model
-│   ├── entities.py          # Movie, WebShow, Song, Review, User
-│   ├── enums.py             # MediaType, Genre, VoteType, SortField
-│   ├── exceptions.py        # DuplicateEntityError, ValidationError, etc.
-│   ├── value_objects.py     # Rating, Vote
-│   └── interfaces/          # ABCs for repos & services
-├── repositories/            # Layer 2 — Data access
-│   ├── base_repository.py   # Shared async SQLite helpers
-│   └── sqlite/              # Concrete implementations
-│       ├── connection.py    # DatabaseManager (WAL, FK, schema init)
-│       ├── schema.py        # DDL — tables, triggers, indexes
-│       ├── views.py         # SQL VIEWs
-│       └── *_repository.py  # 5 concrete repos
-├── services/                # Layer 3 — Business logic
-│   ├── review_service.py    # Create, import, list, statistics
-│   ├── media_service.py     # Search, trending, seed
-│   ├── user_service.py      # Register, login, logout, sessions
-│   ├── recommendation_service.py
-│   ├── notification_service.py
-│   └── export_service.py    # JSON/CSV export
-├── cli/                     # Layer 4 — Presentation
-│   ├── app.py               # REPL loop + argparse
-│   ├── helpers/             # Display, prompts, pagination
-│   └── menus/               # 12 command handlers
-├── factories/               # DI wiring
-├── decorators/              # Cross-cutting concerns
-├── threading/               # Worker pool, poller
-├── shared/                  # Config, logging, hashing, seeder
-└── main.py                  # Entry point
-```
+| `MRS_THREAD_POOL_SIZE` | `4` | Worker count for thread / multiprocessing modes |
 
 ---
 
@@ -246,13 +261,5 @@ src/
 | Component | Library | Purpose |
 |-----------|---------|---------|
 | Async DB | aiosqlite | Non-blocking SQLite access |
-| Passwords | bcrypt | Secure password hashing |
-| Seed data | Faker | Realistic media item generation |
-| CLI parsing | argparse | Command + subcommand routing |
-| Testing | pytest + pytest-asyncio | Async test support |
-
----
-
-## License
-
-This project is provided as-is for educational and personal use.
+| CLI | argparse | Command routing + `--as` / `--concurrency` flags |
+| Concurrency | asyncio, threading, multiprocessing | 4 bulk-import modes |

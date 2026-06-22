@@ -1,14 +1,14 @@
 """Entry point — ``python media_review.py <command> [args]``.
 
-Step 1: Set your identity (once per terminal):
-    --user <username>                   Set active user (auto-creates)
-
-Step 2: Run commands as that user:
+Commands (no login required):
     --list                              View all media
-    --review <name> <rating> <comment>  Add a review
-    --bulk-review <file>                Bulk import reviews (CSV/JSON)
     --search <title>                    Search media by title
     --top-rated                         Show top-rated media
+
+Commands (require --as <username>):
+    --review <name> <rating> <comment>  Add a review
+    --bulk-review <file>                Bulk import reviews (CSV/JSON)
+      --concurrency seq|thread|async|multiprocessing
     --recommend                         Recommendations for you
     --notification                      View your notifications
 """
@@ -17,31 +17,14 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import os
 import uuid
 import sys
 from datetime import datetime, timezone
-from pathlib import Path
 from typing import Any
 
 from src.factories.service_factory import ServiceFactory
 from src.repositories.sqlite.connection import DatabaseManager
 from src.shared.config import Settings
-
-_USER_DIR = Path(__file__).resolve().parent.parent / ".users"
-
-
-# ── helpers ───────────────────────────────────────────────────────────
-
-def _user_file() -> Path:
-    """Return a per-terminal user file.
-
-    Uses the TERMINAL_PID env var (set by the shell wrapper) to scope
-    user identity per terminal session. Falls back to parent PID.
-    """
-    _USER_DIR.mkdir(exist_ok=True)
-    shell_pid = os.environ.get("TERMINAL_PID", str(os.getppid()))
-    return _USER_DIR / f".current_user_{shell_pid}"
 
 
 # ── helpers ───────────────────────────────────────────────────────────
@@ -63,24 +46,6 @@ def _print_table(headers: list[str], rows: list[list[str]]) -> None:
         print(" | ".join(cells))
 
 
-def _save_username(username: str) -> None:
-    """Persist active username to a per-terminal file."""
-    _user_file().write_text(username.strip(), encoding="utf-8")
-
-
-def _load_username() -> str:
-    """Load active username from per-terminal file, or exit with helpful message."""
-    f = _user_file()
-    if not f.exists():
-        print("Error: no active user. Run  --user <username>  first.", file=sys.stderr)
-        sys.exit(1)
-    name = f.read_text(encoding="utf-8").strip()
-    if not name:
-        print("Error: no active user. Run  --user <username>  first.", file=sys.stderr)
-        sys.exit(1)
-    return name
-
-
 async def _get_or_create_user(username: str, services: dict[str, Any]) -> dict[str, Any]:
     """Return existing user or auto-create one."""
     repo = services["user"]._user_repo
@@ -96,13 +61,16 @@ async def _get_or_create_user(username: str, services: dict[str, Any]) -> dict[s
     return await repo.create(user)
 
 
-# ── command handlers ──────────────────────────────────────────────────
+def _require_user(args: argparse.Namespace) -> str:
+    """Return the ``--as`` username or exit with an error."""
+    name = getattr(args, "as")
+    if not name:
+        print("Error: this command requires --as <username>.", file=sys.stderr)
+        sys.exit(1)
+    return name
 
-async def cmd_user(username: str, services: dict[str, Any]) -> None:
-    """--user : Set active user (auto-creates in DB)."""
-    user = await _get_or_create_user(username, services)
-    _save_username(username)
-    print(f"Switched to user '{username}'. All commands now run as {username}.")
+
+# ── command handlers ──────────────────────────────────────────────────
 
 
 async def cmd_list(services: dict[str, Any]) -> None:
@@ -119,9 +87,8 @@ async def cmd_list(services: dict[str, Any]) -> None:
     print(f"\nTotal: {result['total']}")
 
 
-async def cmd_review(name: str, rating: int, comment: str, services: dict[str, Any]) -> None:
-    """--review : Add a single review as the active user."""
-    username = _load_username()
+async def cmd_review(username: str, name: str, rating: int, comment: str, services: dict[str, Any]) -> None:
+    """--review : Add a single review."""
     user = await _get_or_create_user(username, services)
     media_svc = services["media"]
     review_svc = services["review"]
@@ -144,14 +111,17 @@ async def cmd_review(name: str, rating: int, comment: str, services: dict[str, A
         sys.exit(1)
 
 
-async def cmd_bulk_review(file_path: str, services: dict[str, Any]) -> None:
+async def cmd_bulk_review(username: str, file_path: str, concurrency: str, services: dict[str, Any]) -> None:
     """--bulk-review : Import reviews from a CSV/JSON file."""
-    username = _load_username()
     user = await _get_or_create_user(username, services)
     review_svc = services["review"]
     try:
-        result = await review_svc.bulk_import(user["id"], file_path)
-        print(f"[{username}] Success: {result['success']}  Skipped: {result['skipped']}  Failed: {result['failed']}")
+        result = await review_svc.bulk_import(user["id"], file_path, concurrency=concurrency)
+        print(
+            f"[{username}] mode={concurrency}  "
+            f"Success: {result['success']}  Skipped: {result['skipped']}  "
+            f"Failed: {result['failed']}"
+        )
     except Exception as exc:
         print(f"Error: {exc}", file=sys.stderr)
         sys.exit(1)
@@ -186,9 +156,8 @@ async def cmd_top_rated(services: dict[str, Any]) -> None:
     _print_table(headers, rows)
 
 
-async def cmd_recommend(services: dict[str, Any]) -> None:
+async def cmd_recommend(username: str, services: dict[str, Any]) -> None:
     """--recommend : Get recommendations for the active user."""
-    username = _load_username()
     user = await _get_or_create_user(username, services)
     rec_svc = services["recommendation"]
     recommendations = await rec_svc.get_recommendations(user["id"])
@@ -205,9 +174,8 @@ async def cmd_recommend(services: dict[str, Any]) -> None:
     _print_table(headers, rows)
 
 
-async def cmd_notification(services: dict[str, Any]) -> None:
+async def cmd_notification(username: str, services: dict[str, Any]) -> None:
     """--notification : View notifications for the active user."""
-    username = _load_username()
     user = await _get_or_create_user(username, services)
     notif_svc = services["notification"]
     result = await notif_svc.get_notifications(user["id"])
@@ -231,11 +199,9 @@ async def cmd_notification(services: dict[str, Any]) -> None:
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="media_review.py",
-        description="Media Review System — run --user <name> first, then other commands.",
+        description="Media Review System — pass --as <user> with commands that need a user.",
     )
     group = parser.add_mutually_exclusive_group(required=True)
-    group.add_argument("--user", metavar="USERNAME",
-                       help="Set active user (auto-creates, persists across commands)")
     group.add_argument("--list", action="store_true", help="View all media")
     group.add_argument("--review", nargs=3, metavar=("NAME", "RATING", "COMMENT"),
                        help="Add a review: <name> <rating> <comment>")
@@ -245,6 +211,18 @@ def _build_parser() -> argparse.ArgumentParser:
     group.add_argument("--top-rated", action="store_true", help="Show top-rated media")
     group.add_argument("--recommend", action="store_true", help="Get recommendations for you")
     group.add_argument("--notification", action="store_true", help="View your notifications")
+
+    # Supplementary flags
+    parser.add_argument(
+        "--as", metavar="USERNAME", dest="as",
+        help="Run command as this user (auto-creates if new)",
+    )
+    parser.add_argument(
+        "--concurrency",
+        choices=["seq", "thread", "async", "multiprocessing"],
+        default="async",
+        help="Concurrency mode for --bulk-review (default: async)",
+    )
     return parser
 
 
@@ -260,28 +238,30 @@ async def _run(args: argparse.Namespace) -> None:
     await services["media"].seed_if_empty()
 
     try:
-        if args.user:
-            await cmd_user(args.user, services)
-        elif args.list:
+        if args.list:
             await cmd_list(services)
         elif args.review:
+            username = _require_user(args)
             name, rating_str, comment = args.review
             try:
                 rating = int(rating_str)
             except ValueError:
                 print(f"Error: rating must be a number, got '{rating_str}'", file=sys.stderr)
                 sys.exit(1)
-            await cmd_review(name, rating, comment, services)
+            await cmd_review(username, name, rating, comment, services)
         elif args.bulk_review:
-            await cmd_bulk_review(args.bulk_review, services)
+            username = _require_user(args)
+            await cmd_bulk_review(username, args.bulk_review, args.concurrency, services)
         elif args.search:
             await cmd_search(args.search, services)
         elif args.top_rated:
             await cmd_top_rated(services)
         elif args.recommend:
-            await cmd_recommend(services)
+            username = _require_user(args)
+            await cmd_recommend(username, services)
         elif args.notification:
-            await cmd_notification(services)
+            username = _require_user(args)
+            await cmd_notification(username, services)
     finally:
         await db.close()
 
